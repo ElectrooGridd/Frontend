@@ -1,5 +1,3 @@
-import { Button } from './Button'
-
 type NumberKeypadProps = {
   value: string
   onChange: (value: string) => void
@@ -35,17 +33,23 @@ export function NumberKeypad({
 
   return (
     <div className={`grid grid-cols-3 gap-2 ${className}`}>
-      {ROWS.flat().map((key) => (
-        <Button
-          key={key}
-          variant="secondary"
-          size="lg"
-          onClick={() => handleKey(key)}
-          className="font-mono text-lg"
-        >
-          {key}
-        </Button>
-      ))}
+      {ROWS.flat().map((key) => {
+        const hidden = key === '.' && !decimal
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => handleKey(key)}
+            disabled={hidden}
+            aria-label={key === '⌫' ? 'Delete' : key === '.' ? 'Decimal point' : key}
+            className={`h-14 rounded-2xl bg-navy-950 font-display text-2xl font-bold text-white transition-all duration-150 hover:bg-navy-900 active:scale-95 active:bg-sun-500 active:text-navy-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current-600 ${
+              hidden ? 'invisible' : ''
+            }`}
+          >
+            {key}
+          </button>
+        )
+      })}
     </div>
   )
 }

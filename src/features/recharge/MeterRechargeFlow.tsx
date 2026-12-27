@@ -13,6 +13,12 @@ import { useRechargesStore } from '@/store/rechargesStore'
 import { useMetersStore } from '@/store/metersStore'
 import { useUserStore } from '@/store/userStore'
 import type { MeterResponse } from '@/types/api'
+import { TokenBlock } from '@/components/TokenBlock'
+import { StatusWord } from '@/components/StatusWord'
+import { Bolt } from '@/components/brand/Bolt'
+import { LightsCanvas } from '@/components/brand/LightsCanvas'
+import { lights } from '@/components/brand/lights'
+import { groupDigits, naira } from '@/lib/format'
 
 declare global {
   interface Window {
@@ -47,13 +53,7 @@ function loadPaystackScript(): Promise<void> {
   })
 }
 
-const STEPS = [
-  { label: 'Verify', icon: <SearchIcon /> },
-  { label: 'Confirm', icon: <ShieldIcon /> },
-  { label: 'Link', icon: <LinkIcon /> },
-  { label: 'Amount', icon: <WalletIcon /> },
-  { label: 'Status', icon: <BoltIcon /> },
-] as const
+const STEPS = ['Choose a meter', 'Check the name', 'Save the meter', 'Amount', 'Sending credit'] as const
 
 const POLL_INTERVAL = 3000
 const POLL_MAX = 20
@@ -261,6 +261,7 @@ export function MeterRechargeFlow() {
           useRechargesStore.getState().refresh()
           setCompletedRecharge(r)
           setStep(5)
+          lights.surge()
           return
         }
         if (s === 'failed') { setError('Recharge failed'); return }
@@ -271,168 +272,111 @@ export function MeterRechargeFlow() {
   }, [step, rechargeId, pollCount, toast])
 
   const navigate = useNavigate()
+  const amountValue = parseFloat(amount)
+  const amountOk = !isNaN(amountValue) && amountValue >= 100
+  const done = step === 5 && completedRecharge
+  const failed = step === 4 && !!error
+  const timedOut = step === 4 && !error && pollCount >= POLL_MAX
 
   return (
-    <div className="max-w-lg mx-auto space-y-6 animate-fade-in-up">
-
-      {/* ─── Back button ─── */}
+    <div className="max-w-xl mx-auto">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors pt-2"
+        className="inline-flex h-11 items-center gap-1.5 text-[15px] font-semibold text-ink-700 hover:text-ink-950 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current-600"
       >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
         Back
       </button>
 
-      {/* ─── Header ─── */}
-      <div className="text-center">
-        <div className="inline-flex items-center gap-2 bg-teal-50 border border-teal-100 rounded-full px-4 py-1.5 mb-4">
-          <svg className="w-4 h-4 text-teal-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
-          <span className="text-xs font-bold text-teal-700 tracking-wide">Smart Recharge</span>
-        </div>
-        <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">Top up your meter</h1>
-        <p className="text-sm text-slate-500 mt-1">Fast, secure, wireless credit delivery</p>
-      </div>
+      <h1 className="mt-3 font-display text-5xl sm:text-6xl font-extrabold text-ink-950 tracking-tight leading-[0.95]">
+        {done ? 'Light is on its way.' : 'Top up your meter'}
+      </h1>
 
-      {/* ─── Step indicator ─── */}
-      <div className="relative">
-        {/* Progress bar background */}
-        <div className="absolute top-5 left-8 right-8 h-0.5 bg-slate-100 rounded-full" />
-        {/* Progress bar fill */}
-        <div
-          className="absolute top-5 left-8 h-0.5 bg-teal-500 rounded-full transition-all duration-500 ease-out"
-          style={{ width: `calc(${(step / (STEPS.length - 1)) * 100}% - 64px * ${1 - step / (STEPS.length - 1)})` }}
-        />
-        {/* Step dots */}
-        <div className="relative flex items-start justify-between">
-          {STEPS.map((s, i) => {
-            const isComplete = i < step
-            const isCurrent = i === step
-            return (
-              <div key={s.label} className="flex flex-col items-center" style={{ width: 56 }}>
-                <div className={`
-                  w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300
-                  ${isComplete
-                    ? 'bg-teal-500 text-white shadow-md shadow-teal-500/20 scale-100'
-                    : isCurrent
-                      ? 'bg-white border-2 border-teal-500 text-teal-600 shadow-md shadow-teal-500/10 scale-110'
-                      : 'bg-slate-100 text-slate-400 scale-90'
-                  }
-                `}>
-                  {isComplete ? (
-                    <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-                  ) : (
-                    <span className="w-4 h-4">{s.icon}</span>
-                  )}
-                </div>
-                <span className={`mt-1.5 text-[10px] font-semibold tracking-wide ${isCurrent ? 'text-teal-600' : isComplete ? 'text-slate-500' : 'text-slate-400'}`}>
-                  {s.label}
-                </span>
-              </div>
-            )
-          })}
+      {/* Progress */}
+      {!done && (
+        <div className="mt-7">
+          <div className="flex gap-1.5" aria-hidden="true">
+            {STEPS.map((label, i) => (
+              <span key={label} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i <= step ? 'bg-current-600' : 'bg-ink-200'}`} />
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-ink-500">
+            Step {Math.min(step, STEPS.length - 1) + 1} of {STEPS.length}
+            <span className="mx-1.5 text-ink-300">/</span>
+            <span className="font-semibold text-ink-900">{STEPS[Math.min(step, STEPS.length - 1)]}</span>
+          </p>
         </div>
-      </div>
+      )}
 
-      {/* ─── Error ─── */}
-      {error && (
-        <div className="animate-scale-in">
+      {error && step !== 4 && (
+        <div className="mt-6">
           <AlertBadge variant="danger" message={error} />
         </div>
       )}
 
-      {/* ─── Card ─── */}
-      <div className="bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.07)] border border-slate-100 p-6 sm:p-8 transition-all">
-
+      <div className="mt-8">
         {/* STEP 0: Select linked meter or verify new */}
         {step === 0 && (
-          <div className="animate-fade-in-up space-y-5">
-            {/* Show linked meters if available and not adding new */}
+          <div className="eg-enter space-y-6">
             {linkedMeters.length > 0 && !showNewMeter ? (
               <>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600">
-                    <BoltIcon />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-800">Select a meter</h3>
-                    <p className="text-xs text-slate-500">Choose from your linked meters or add a new one</p>
-                  </div>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-ink-950">Select a meter</h2>
+                  <p className="mt-1 text-ink-700">Choose one of your saved meters, or add a new one.</p>
                 </div>
 
                 {metersLoading ? (
-                  <div className="flex justify-center py-6">
-                    <div className="w-6 h-6 border-2 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
+                  <div className="flex justify-center py-8" role="status" aria-label="Loading meters">
+                    <div className="w-7 h-7 border-[3px] border-current-200 border-t-current-600 rounded-full animate-spin" />
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <ul className="border-t border-ink-200">
                     {linkedMeters.map((meter) => (
-                      <button
-                        key={meter.id}
-                        type="button"
-                        onClick={() => handleSelectLinkedMeter(meter)}
-                        className="w-full flex items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-100 hover:border-teal-300 hover:bg-teal-50/50 transition-all text-left group"
-                      >
-                        <div className="w-9 h-9 rounded-lg bg-teal-100 group-hover:bg-teal-200 flex items-center justify-center text-teal-700 transition-colors shrink-0">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-slate-800 truncate">{meter.customer_name || 'Meter'}</p>
-                          <p className="text-xs text-slate-500">{meter.meter_number} &middot; {meter.meter_type}</p>
-                        </div>
-                        <div className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${meter.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
-                          {meter.status}
-                        </div>
-                        <svg className="w-4 h-4 text-slate-400 group-hover:text-teal-500 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
-                      </button>
+                      <li key={meter.id} className="border-b border-ink-200">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectLinkedMeter(meter)}
+                          className="group flex w-full items-center gap-4 py-4 text-left rounded-lg transition-colors hover:bg-current-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-current-600"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-display text-xl font-bold text-ink-950 truncate">{meter.customer_name || 'Meter'}</span>
+                            <span className="mt-0.5 block text-ink-700 tnum">
+                              {groupDigits(meter.meter_number)} <span className="text-ink-300">/</span> <span className="capitalize">{meter.meter_type}</span>
+                            </span>
+                          </span>
+                          <StatusWord status={meter.status} />
+                          <svg className="w-5 h-5 text-ink-400 transition-transform group-hover:translate-x-1 group-hover:text-current-700 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => setShowNewMeter(true)}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-slate-200 hover:border-teal-300 text-sm font-semibold text-slate-500 hover:text-teal-600 transition-colors"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                <Button variant="secondary" fullWidth onClick={() => setShowNewMeter(true)}>
                   Link a new meter
-                </button>
+                </Button>
               </>
             ) : (
-              /* Verify new meter form */
               <>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600">
-                    <SearchIcon />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-800">Verify your meter</h3>
-                    <p className="text-xs text-slate-500">Enter your prepaid or postpaid meter number</p>
-                  </div>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-ink-950">Verify your meter</h2>
+                  <p className="mt-1 text-ink-700">Enter your prepaid or postpaid meter number.</p>
                 </div>
                 <Input
                   label="Meter number"
                   placeholder="e.g. 12345678901"
+                  inputMode="numeric"
                   value={meterNumber}
                   onChange={(e) => setMeterNumber(e.target.value)}
                   disabled={loading}
+                  className="font-display text-xl font-semibold tracking-wide tnum"
                 />
-                <Button
-                  className="mt-2 bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-                  fullWidth
-                  loading={loading}
-                  onClick={handleVerify}
-                >
+                <Button size="lg" fullWidth loading={loading} onClick={handleVerify}>
                   Verify meter
                 </Button>
                 {linkedMeters.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    className="rounded-xl"
-                    fullWidth
-                    onClick={() => setShowNewMeter(false)}
-                  >
+                  <Button variant="ghost" fullWidth onClick={() => setShowNewMeter(false)}>
                     Back to my meters
                   </Button>
                 )}
@@ -443,39 +387,26 @@ export function MeterRechargeFlow() {
 
         {/* STEP 1: Confirm meter */}
         {step === 1 && meterDetails && (
-          <div className="animate-fade-in-up space-y-5">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
-                <ShieldIcon />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-800">Is this your meter?</h3>
-                <p className="text-xs text-slate-500">Please confirm the details below</p>
-              </div>
+          <div className="eg-enter space-y-6">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-ink-950">Is this your meter?</h2>
+              <p className="mt-3 text-sm text-ink-500">It belongs to</p>
+              <p className="mt-0.5 font-display text-4xl font-extrabold text-ink-950 leading-tight">{meterDetails.customer_name || '\u2014'}</p>
             </div>
 
-            <div className="rounded-xl bg-slate-50 border border-slate-100 divide-y divide-slate-100 overflow-hidden">
-              <DetailRow label="Customer" value={meterDetails.customer_name || '—'} />
-              <DetailRow label="Meter number" value={meterDetails.meter_number || '—'} />
-              <DetailRow label="Disco" value={meterDetails.disco_name || '—'} />
-              <DetailRow label="Meter type" value={meterDetails.meter_type || '—'} />
-              <DetailRow label="Status" value={meterDetails.status || '—'} />
-            </div>
+            <dl className="border-y border-ink-200 divide-y divide-ink-200">
+              <DetailRow label="Customer" value={meterDetails.customer_name || '\u2014'} />
+              <DetailRow label="Meter number" value={groupDigits(meterDetails.meter_number) || '\u2014'} />
+              <DetailRow label="Disco" value={meterDetails.disco_name || '\u2014'} />
+              <DetailRow label="Meter type" value={cap(meterDetails.meter_type) || '\u2014'} />
+              <DetailRow label="Status" value={cap(meterDetails.status) || '\u2014'} />
+            </dl>
 
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={handleRejectMeter}
-                className="rounded-xl border-2 border-slate-200 hover:border-slate-300"
-              >
+            <div className="flex flex-col-reverse sm:flex-row gap-3">
+              <Button variant="secondary" size="lg" fullWidth onClick={handleRejectMeter}>
                 No, try another
               </Button>
-              <Button
-                fullWidth
-                onClick={handleConfirmMeter}
-                className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-              >
+              <Button size="lg" fullWidth onClick={handleConfirmMeter}>
                 Yes, continue
               </Button>
             </div>
@@ -484,114 +415,82 @@ export function MeterRechargeFlow() {
 
         {/* STEP 2: Link meter */}
         {step === 2 && (
-          <div className="animate-fade-in-up space-y-5">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-                <LinkIcon />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-800">Link meter to account</h3>
-                <p className="text-xs text-slate-500">This lets you recharge faster next time</p>
-              </div>
+          <div className="eg-enter space-y-6">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-ink-950">Link meter to account</h2>
+              <p className="mt-1 text-ink-700">Save it once and skip these steps next time.</p>
             </div>
 
             {meterDetails && (
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-100">
-                <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center text-teal-700">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">{meterDetails.disco_name}</p>
-                  <p className="text-xs text-slate-500">{meterDetails.meter_number}</p>
-                </div>
+              <div className="border-y border-ink-200 py-4">
+                <p className="font-display text-xl font-bold text-ink-950">{meterDetails.customer_name || meterDetails.disco_name}</p>
+                <p className="mt-0.5 text-ink-700 tnum">
+                  {groupDigits(meterDetails.meter_number)}
+                  {meterDetails.disco_name && <> <span className="text-ink-300">/</span> {meterDetails.disco_name}</>}
+                </p>
               </div>
             )}
 
-            <Button
-              className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-              fullWidth
-              loading={loading}
-              onClick={handleLink}
-            >
-              Link & recharge
-            </Button>
-            <Button
-              variant="secondary"
-              className="rounded-xl border-2 border-slate-200 hover:border-slate-300"
-              fullWidth
-              onClick={() => setStep(3)}
-            >
-              Skip, just recharge
-            </Button>
-            <Button
-              variant="ghost"
-              className="rounded-xl"
-              fullWidth
-              onClick={() => setStep(1)}
-            >
-              Back
-            </Button>
+            <div className="space-y-3">
+              <Button size="lg" fullWidth loading={loading} onClick={handleLink}>
+                Link & recharge
+              </Button>
+              <Button variant="secondary" size="lg" fullWidth onClick={() => setStep(3)}>
+                Skip, just recharge
+              </Button>
+              <Button variant="ghost" fullWidth onClick={() => setStep(1)}>
+                Back
+              </Button>
+            </div>
           </div>
         )}
 
         {/* STEP 3: Enter amount */}
         {step === 3 && (
-          <div className="animate-fade-in-up space-y-5">
-            <div className="text-center mb-2">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 mb-3">
-                <WalletIcon />
-              </div>
-              <h3 className="text-lg font-bold text-slate-800">Enter amount</h3>
-              <p className="text-xs text-slate-500">How much would you like to recharge?</p>
+          <div className="eg-enter space-y-6">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-ink-950">Enter amount</h2>
+              {meterDetails && (
+                <p className="mt-1 text-ink-700">
+                  For {meterDetails.customer_name || 'meter'}, <span className="tnum">{groupDigits(meterDetails.meter_number)}</span>
+                </p>
+              )}
             </div>
 
-            {/* Amount display */}
-            <div className="text-center py-4 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/50 border border-slate-100">
-              <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Amount</p>
-              <div className="flex items-baseline justify-center gap-1">
-                <span className="text-2xl font-bold text-slate-400">{'\u20A6'}</span>
-                <span className="text-4xl font-extrabold text-slate-800 font-mono tracking-tight">
-                  {amount ? parseFloat(amount).toLocaleString() : '0'}
-                </span>
-              </div>
-              <p className="text-sm text-teal-600 font-semibold mt-1">
-                {'\u2248'} {amount ? (parseFloat(amount) / 25).toFixed(1) : '0'} kWh
-              </p>
-            </div>
+            {/* The amount is the hero of this step */}
+            <p className="flex items-baseline gap-2 border-b-4 border-ink-950 pb-3 font-display font-extrabold tracking-tight" aria-live="polite">
+              <span className="text-4xl sm:text-5xl text-ink-400">{'\u20A6'}</span>
+              <span className={`tnum leading-none text-[clamp(3.5rem,17vw,6.5rem)] ${amount ? 'text-ink-950' : 'text-ink-200'}`}>
+                {amount ? (isNaN(amountValue) ? '0' : amountValue.toLocaleString('en-NG')) : '0'}
+              </span>
+            </p>
 
-            {/* Quick amounts */}
-            <div className="grid grid-cols-4 gap-2">
-              {[1000, 2000, 5000, 10000].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setAmount(String(n))}
-                  className={`
-                    py-2.5 rounded-xl text-sm font-bold transition-all duration-200
-                    ${amount === String(n)
-                      ? 'bg-teal-500 text-white shadow-md shadow-teal-500/20 scale-[1.02]'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95'
-                    }
-                  `}
-                >
-                  {'\u20A6'}{(n / 1000).toFixed(0)}k
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Common amounts">
+              {[1000, 2000, 5000, 10000].map((n) => {
+                const selected = amount === String(n)
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setAmount(String(n))}
+                    aria-pressed={selected}
+                    className={`h-11 px-5 rounded-full text-[15px] font-semibold tnum transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current-600 ${
+                      selected ? 'bg-current-600 text-white' : 'bg-ink-100 text-ink-900 hover:bg-ink-200'
+                    }`}
+                  >
+                    {naira(n)}
+                  </button>
+                )
+              })}
             </div>
-
-            <Button
-              fullWidth
-              loading={loading}
-              onClick={handleCreateIntent}
-              disabled={!amount || parseFloat(amount) < 100}
-              className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl py-3.5 text-base font-bold"
-            >
-              Top up meter
-            </Button>
 
             <NumberKeypad value={amount} onChange={setAmount} decimal />
 
-            <Button variant="ghost" className="rounded-xl" fullWidth onClick={() => setStep(2)}>
+            <Button size="lg" fullWidth loading={loading} onClick={handleCreateIntent} disabled={!amount || !amountOk}>
+              {amountOk ? `Pay ${naira(amountValue)}` : 'Top up meter'}
+            </Button>
+
+            <Button variant="ghost" fullWidth onClick={() => setStep(2)}>
               Back
             </Button>
           </div>
@@ -599,87 +498,70 @@ export function MeterRechargeFlow() {
 
         {/* STEP 4: Processing / polling */}
         {step === 4 && (
-          <div className="animate-fade-in-up">
-            <div className="text-center py-8 space-y-4">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-teal-50 mb-2">
-                <div className="w-8 h-8 border-[3px] border-teal-200 border-t-teal-600 rounded-full animate-spin" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-800">Processing recharge</h3>
-              <p className="text-sm text-slate-500">Hang tight, we're sending credit to your meter...</p>
-              <div className="flex justify-center gap-1.5 pt-2">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="w-2 h-2 rounded-full bg-teal-500 animate-pulse"
-                    style={{ animationDelay: `${i * 0.3}s` }}
-                  />
-                ))}
-              </div>
+          <div className="eg-enter relative overflow-hidden rounded-[2rem] bg-navy-950 text-white">
+            <LightsCanvas pitch={22} density={failed ? 0.02 : 0.3} originX={0.5} originY={0.5} className="absolute inset-0 h-full w-full [mask-image:radial-gradient(closest-side,transparent_70%,black_130%)]" />
+            <div className="relative px-6 py-16 text-center" role="status">
+              {failed ? (
+                <>
+                  <h2 className="font-display text-3xl font-extrabold">This recharge did not go through.</h2>
+                  <p className="mt-3 text-navy-200">{error}. If you were charged, your history will show the payment and support can trace it.</p>
+                  <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
+                    <Link to="/recharge/history" className="inline-flex h-12 items-center justify-center rounded-xl bg-white/10 px-5 font-semibold hover:bg-white/20 transition-colors">Open history</Link>
+                    <button type="button" onClick={reset} className="h-12 rounded-xl bg-sun-500 px-5 font-bold text-navy-950">Start again</button>
+                  </div>
+                </>
+              ) : timedOut ? (
+                <>
+                  <h2 className="font-display text-3xl font-extrabold">Still waiting on your DISCO.</h2>
+                  <p className="mt-3 text-navy-200">Your payment is safe. The token will appear in your history as soon as it arrives.</p>
+                  <Link to="/recharge/history" className="mt-8 inline-flex h-12 items-center justify-center rounded-xl bg-sun-500 px-5 font-bold text-navy-950">Open history</Link>
+                </>
+              ) : (
+                <>
+                  <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-sun-500 text-navy-950 eg-glow">
+                    <Bolt className="h-9 w-9" />
+                  </span>
+                  <h2 className="mt-6 font-display text-3xl font-extrabold">Processing recharge</h2>
+                  <p className="mt-2 text-navy-200">Hang tight, we're sending credit to your meter.</p>
+                </>
+              )}
             </div>
           </div>
         )}
 
-        {/* STEP 5: Recharge complete — show token & details */}
-        {step === 5 && completedRecharge && (
-          <div className="animate-fade-in-up space-y-5">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-50 mb-3">
-                <svg className="w-8 h-8 text-emerald-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </div>
-              <h3 className="text-lg font-bold text-slate-800">Recharge successful!</h3>
-              <p className="text-sm text-slate-500 mt-1">Your meter has been credited</p>
-            </div>
+        {/* STEP 5: Recharge complete */}
+        {done && (
+          <div className="eg-enter space-y-7">
+            <p className="text-lg text-ink-700">Recharge successful. Your meter has been credited.</p>
 
-            {/* Token display */}
             {completedRecharge.token && (
-              <div className="rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 p-5 text-center text-white">
-                <p className="text-xs uppercase tracking-wider opacity-80 mb-2">Your electricity token</p>
-                <p className="text-2xl font-extrabold font-mono tracking-widest">{completedRecharge.token}</p>
-                <button
-                  type="button"
-                  onClick={() => { navigator.clipboard.writeText(completedRecharge.token ?? ''); toast.show('Token copied!', 'success') }}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white transition-colors"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></svg>
-                  Copy token
-                </button>
-              </div>
+              <TokenBlock
+                token={completedRecharge.token}
+                units={completedRecharge.units_milli != null ? completedRecharge.units_milli / 1000 : undefined}
+                size="lg"
+              />
             )}
 
-            {/* Transaction details */}
-            <div className="rounded-xl bg-slate-50 border border-slate-100 divide-y divide-slate-100 overflow-hidden">
-              {completedRecharge.amount_kobo != null && (
-                <DetailRow label="Amount" value={`\u20A6${(completedRecharge.amount_kobo / 100).toLocaleString()}`} />
-              )}
-              {completedRecharge.units_milli != null && (
-                <DetailRow label="Units" value={`${(completedRecharge.units_milli / 1000).toFixed(1)} kWh`} />
-              )}
+            <dl className="border-y border-ink-200 divide-y divide-ink-200">
+              {completedRecharge.amount_kobo != null && <DetailRow label="Amount" value={naira(completedRecharge.amount_kobo / 100)} />}
+              {completedRecharge.units_milli != null && <DetailRow label="Units" value={`${(completedRecharge.units_milli / 1000).toFixed(1)} kWh`} />}
               {meterDetails && (
                 <>
-                  <DetailRow label="Meter" value={meterDetails.meter_number} />
-                  <DetailRow label="Disco" value={meterDetails.disco_name} />
+                  <DetailRow label="Meter" value={groupDigits(meterDetails.meter_number)} />
+                  {meterDetails.disco_name && <DetailRow label="Disco" value={meterDetails.disco_name} />}
                   <DetailRow label="Customer" value={meterDetails.customer_name} />
                 </>
               )}
               <DetailRow label="Status" value="Completed" />
-            </div>
+            </dl>
 
-            {/* Actions */}
-            <div className="flex gap-3">
+            <div className="flex flex-col-reverse sm:flex-row gap-3">
               <Link to="/recharge/history" className="flex-1">
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  className="rounded-xl border-2 border-slate-200 hover:border-slate-300"
-                >
+                <Button variant="secondary" size="lg" fullWidth>
                   View history
                 </Button>
               </Link>
-              <Button
-                fullWidth
-                onClick={reset}
-                className="flex-1 bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-              >
+              <Button size="lg" fullWidth onClick={reset} className="flex-1">
                 New recharge
               </Button>
             </div>
@@ -690,29 +572,16 @@ export function MeterRechargeFlow() {
   )
 }
 
+function cap(s: string | undefined): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''
+}
+
 /* ─── Detail row helper ─── */
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className="text-sm font-semibold text-slate-800">{value}</span>
+    <div className="flex items-baseline justify-between gap-6 py-3.5">
+      <dt className="text-ink-500">{label}</dt>
+      <dd className="font-semibold text-ink-950 text-right tnum">{value}</dd>
     </div>
   )
-}
-
-/* ─── Step icons ─── */
-function SearchIcon() {
-  return <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
-}
-function ShieldIcon() {
-  return <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" /></svg>
-}
-function LinkIcon() {
-  return <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m9.86-4.568a4.5 4.5 0 00-6.364-6.364L6.938 3.59a4.5 4.5 0 001.242 7.244" /></svg>
-}
-function WalletIcon() {
-  return <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 110-6h5.25A2.25 2.25 0 0121 6v0m0 6v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18V6a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 6m0 6h-2.25" /></svg>
-}
-function BoltIcon() {
-  return <svg className="w-full h-full" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
 }

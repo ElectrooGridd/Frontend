@@ -17,14 +17,13 @@ import { useMetersStore } from '@/store/metersStore'
 import { useNotificationsStore } from '@/store/notificationsStore'
 import { usePolling } from '@/hooks/usePolling'
 import { energyService, type UsageResponse } from '@/services/energyService'
-import type { Alert, Balance } from '@/types/api'
+import type { Alert, Balance, MeterResponse } from '@/types/api'
+import { LightsCanvas } from '@/components/brand/LightsCanvas'
+import { Bolt } from '@/components/brand/Bolt'
+import { useCountUp } from '@/hooks/useCountUp'
+import { naira } from '@/lib/format'
 
 /* ───── Helpers ───── */
-
-function formatNaira(n: number | undefined): string {
-  if (n == null) return '₦0.00'
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2 }).format(n)
-}
 
 function getGreeting(): string {
   const h = new Date().getHours()
@@ -90,327 +89,252 @@ const demoWeeklyTrend = [
   { name: 'Sun', value: 48 },
 ]
 
-/* ───── Skeleton primitives ───── */
+/* ───── Small pieces ───── */
+
+const TEAL = 'oklch(0.52 0.095 184)'
+const GRID = 'oklch(0.89 0.008 195)'
+const TICK = { fontSize: 12, fill: 'oklch(0.52 0.014 235)' }
+
+type Point = { name: string; value: number }
 
 function Shimmer({ className = '', style }: { className?: string; style?: React.CSSProperties }) {
-  return <div className={`animate-pulse rounded-xl bg-slate-200/60 ${className}`} style={style} />
+  return <div className={`animate-pulse rounded-xl bg-ink-200 ${className}`} style={style} />
 }
 
-/* ───── Error card ───── */
-
-function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** Marks figures that are examples, shown until the meter starts reporting. */
+function SampleTag() {
   return (
-    <div className="bg-white rounded-2xl border border-red-100 shadow-sm p-6 text-center">
-      <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-red-50 text-red-500 mb-3">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
+    <span className="inline-flex items-center rounded-full bg-sun-100 px-2.5 py-0.5 text-xs font-semibold text-sun-800">
+      Sample data
+    </span>
+  )
+}
+
+function SectionHead({ title, note, sample, children }: { title: string; note?: string; sample?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div>
+        <h2 className="flex flex-wrap items-center gap-3 font-display text-2xl font-bold text-ink-950">
+          {title}
+          {sample && <SampleTag />}
+        </h2>
+        {note && <p className="mt-1 text-sm text-ink-500">{note}</p>}
       </div>
-      <p className="text-sm text-slate-600 mb-3">{message}</p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="text-xs font-semibold text-teal-600 hover:text-teal-700 transition-colors"
-        >
-          Try again
-        </button>
-      )}
+      {children}
     </div>
   )
 }
 
-/* ───── Empty state ───── */
-
-function EmptyState({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle?: string }) {
+function Empty({ title, note }: { title: string; note?: string }) {
   return (
-    <div className="text-center py-8">
-      <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-50 text-slate-300 mb-3">
-        {icon}
-      </div>
-      <p className="text-sm font-medium text-slate-400">{title}</p>
-      {subtitle && <p className="text-xs text-slate-300 mt-1">{subtitle}</p>}
+    <div className="flex h-full min-h-[8rem] flex-col items-center justify-center text-center">
+      <p className="font-semibold text-ink-700">{title}</p>
+      {note && <p className="mt-1 text-sm text-ink-500">{note}</p>}
     </div>
   )
 }
 
-/* ───── Balance Card ───── */
+function ChartTip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="rounded-xl bg-navy-950 px-3.5 py-2.5 text-white shadow-raised">
+      <p className="text-xs text-navy-300">{label}</p>
+      <p className="font-display text-lg font-bold tnum">{payload[0].value} kWh</p>
+    </div>
+  )
+}
 
-function BalanceCard({
+/* ───── Hero: units left, on the night sky ───── */
+
+function BalanceHero({
+  greeting,
   balance,
-  todayKwh,
   loading,
   error,
   onRetry,
+  firstMeter,
 }: {
+  greeting: string
   balance: Balance | null
-  todayKwh: number
   loading: boolean
   error: string | null
   onRetry: () => void
+  firstMeter?: MeterResponse
 }) {
-  if (error) return <ErrorCard message={error} onRetry={onRetry} />
-
-  const balanceKwh = balance?.balance_kwh ?? 0
-  const balanceNaira = balance?.balance_naira ?? 0
-  const percent = Math.min(100, (balanceKwh / 500) * 100)
-  const circumference = 2 * Math.PI * 54
-  const offset = circumference - (percent / 100) * circumference
-  const isLow = balanceKwh < 100
-  const isWarning = balanceKwh >= 100 && balanceKwh < 200
-  const gaugeColor = isLow ? '#EF4444' : isWarning ? '#F59E0B' : '#0d9488'
-  const gaugeColorLight = isLow ? 'rgba(239,68,68,0.1)' : isWarning ? 'rgba(245,158,11,0.1)' : 'rgba(13,148,136,0.1)'
-
-  if (loading) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-        <Shimmer className="h-4 w-28 mb-6" />
-        <div className="flex items-center justify-center py-4">
-          <Shimmer className="w-36 h-36 rounded-full" />
-        </div>
-        <div className="flex justify-center gap-4 mt-4">
-          <Shimmer className="h-16 flex-1 rounded-xl" />
-          <Shimmer className="h-16 flex-1 rounded-xl" />
-        </div>
-      </div>
-    )
-  }
+  const kwh = balance?.balance_kwh ?? 0
+  const shown = useCountUp(loading ? 0 : kwh)
+  const percent = Math.min(100, (kwh / 500) * 100)
+  const isLow = kwh < 100
+  const isWarning = kwh >= 100 && kwh < 200
+  const status = isLow ? 'Critical' : isWarning ? 'Low' : 'Healthy'
+  const statusTone = isLow ? 'bg-clay-700 text-white' : isWarning ? 'bg-sun-500 text-navy-950' : 'bg-current-300 text-navy-950'
+  const SEGMENTS = 24
+  const lit = Math.round((percent / 100) * SEGMENTS)
 
   return (
-    <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/60 shadow-sm">
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-1">
-          <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Balance</h3>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-            isLow ? 'bg-red-100 text-red-700' : isWarning ? 'bg-amber-100 text-amber-700' : 'bg-teal-100 text-teal-700'
-          }`}>
-            {isLow ? 'Critical' : isWarning ? 'Low' : 'Healthy'}
-          </span>
-        </div>
+    <section className="relative overflow-hidden rounded-[2rem] bg-navy-950 text-white">
+      {/* The more units you hold, the more windows are lit. */}
+      <LightsCanvas
+        key={loading || error ? 'idle' : Math.round(percent / 5)}
+        pitch={26}
+        density={loading || error ? 0.05 : 0.04 + (percent / 100) * 0.34}
+        originX={0.82}
+        originY={0.5}
+        className="absolute inset-0 h-full w-full [mask-image:linear-gradient(to_right,rgb(0_0_0/0.14)_0%,rgb(0_0_0/0.14)_42%,black_78%)]"
+      />
+      <div className="relative px-6 py-8 sm:px-10 sm:py-11">
+        <h1 className="font-display text-xl sm:text-2xl font-bold text-navy-100">{greeting}</h1>
 
-        {/* Gauge */}
-        <div className="relative w-40 h-40 mx-auto my-3">
-          <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-            <circle cx="60" cy="60" r="54" fill="none" stroke={gaugeColorLight} strokeWidth="8" />
-            <circle
-              cx="60" cy="60" r="54" fill="none" stroke={gaugeColor} strokeWidth="8"
-              strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset}
-              className="transition-all duration-1000 ease-out"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-extrabold text-slate-900 tracking-tight">{Math.round(balanceKwh)}</span>
-            <span className="text-xs text-slate-400 font-medium">kWh left</span>
+        {error ? (
+          <div className="mt-6">
+            <p className="font-display text-3xl font-bold">We could not load your balance.</p>
+            <p className="mt-2 text-navy-200">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-6 h-12 px-5 rounded-xl bg-white text-navy-950 font-semibold hover:bg-sun-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sun-500"
+            >
+              Try again
+            </button>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <p className="text-sm font-semibold text-navy-200">Units left</p>
+              {!loading && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusTone}`}>{status}</span>}
+            </div>
+            <p className="mt-1 flex items-baseline gap-3 font-display font-extrabold leading-[0.9] tracking-tight text-sun-500 [text-shadow:0_0_60px_oklch(0.78_0.15_80/0.35)]">
+              <span className="tnum text-[clamp(4.5rem,15vw,10rem)]">
+                {loading ? '\u2013' : shown.toLocaleString('en-NG', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+              </span>
+              <span className="text-3xl sm:text-5xl text-sun-500/80">kWh</span>
+            </p>
 
-        {/* Stats row */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="text-center px-3 py-2.5 rounded-xl bg-slate-50/80">
-            <p className="text-base font-bold text-slate-900">{formatNaira(balanceNaira)}</p>
-            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Naira value</p>
-          </div>
-          <div className="text-center px-3 py-2.5 rounded-xl bg-slate-50/80">
-            <p className="text-base font-bold text-slate-900">{todayKwh.toFixed(1)} kWh</p>
-            <p className="text-[10px] text-slate-400 mt-0.5 font-medium">Used today</p>
-          </div>
-        </div>
+            {/* meter bar */}
+            <div className="mt-6 flex max-w-xl gap-1" aria-hidden="true">
+              {Array.from({ length: SEGMENTS }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-2.5 flex-1 rounded-sm transition-colors duration-500 ${i < lit && !loading ? 'bg-sun-500' : 'bg-white/10'}`}
+                  style={{ transitionDelay: `${i * 25}ms` }}
+                />
+              ))}
+            </div>
+
+            <p className="mt-4 text-navy-200">
+              {loading ? 'Reading your meter' : <>About <span className="font-semibold text-white tnum">{naira(Math.round(balance?.balance_naira ?? 0))}</span> of electricity</>}
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link
+                to="/recharge"
+                state={firstMeter ? { linkedMeter: firstMeter } : undefined}
+                className="group inline-flex h-14 items-center justify-center gap-2.5 rounded-2xl bg-sun-500 px-7 font-display text-lg font-extrabold text-navy-950 transition-transform duration-300 hover:-translate-y-1 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-navy-950 focus-visible:ring-sun-500"
+              >
+                Buy units
+                <Bolt className="h-5 w-5 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-125" />
+              </Link>
+              <Link to="/recharge/history" className="h-11 inline-flex items-center font-semibold text-navy-100 underline underline-offset-4 decoration-white/30 hover:decoration-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-sun-500">
+                See past tokens
+              </Link>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </section>
   )
 }
 
-/* ───── Quick Actions ───── */
+/* ───── Figures: plain numbers on a rule ───── */
 
-function QuickActions() {
-  const firstMeter = useMetersStore((s) => s.meters[0])
-  const actions = [
-    {
-      to: '/recharge',
-      state: firstMeter ? { linkedMeter: firstMeter } : undefined,
-      label: 'Top Up',
-      desc: 'Recharge meter',
-      gradient: 'from-teal-500 to-teal-600',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-        </svg>
-      ),
-    },
-    {
-      to: '/recharge/history',
-      label: 'History',
-      desc: 'Transactions',
-      gradient: 'from-violet-500 to-violet-600',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 8v4l3 3" />
-          <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
-        </svg>
-      ),
-    },
-    {
-      to: '/meters',
-      label: 'My Meters',
-      desc: 'Manage & recharge',
-      gradient: 'from-amber-500 to-orange-500',
-      icon: (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 6v6l4 2" />
-        </svg>
-      ),
-    },
+function Figures({ balance, loading, chartTotal }: { balance: Balance | null; loading: boolean; chartTotal: number | null }) {
+  const items = [
+    { label: 'Bought so far', value: balance?.total_recharged_kwh ?? 0 },
+    { label: 'Used so far', value: balance?.total_consumed_kwh ?? 0 },
+    { label: 'Used in the chart below', value: chartTotal },
   ]
-
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {actions.map(({ to, state, label, desc, gradient, icon }) => (
-        <Link
-          key={label}
-          to={to}
-          state={state}
-          className="group flex flex-col items-center text-center p-4 rounded-2xl bg-white border border-slate-200/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-        >
-          <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center text-white mb-2.5 shadow-sm group-hover:scale-105 transition-transform`}>
-            {icon}
-          </div>
-          <span className="text-sm font-semibold text-slate-800">{label}</span>
-          <span className="text-[10px] text-slate-400 mt-0.5 hidden sm:block">{desc}</span>
-        </Link>
+    <dl className="grid grid-cols-1 sm:grid-cols-3 border-y border-ink-200 divide-y sm:divide-y-0 sm:divide-x divide-ink-200">
+      {items.map(({ label, value }) => (
+        <div key={label} className="flex items-baseline justify-between gap-4 py-4 sm:block sm:px-6 sm:py-5 first:sm:pl-0">
+          <dt className="text-sm font-medium text-ink-500">{label}</dt>
+          <dd className="sm:mt-1 font-display text-2xl sm:text-3xl font-bold text-ink-950 tnum">
+            {loading ? <Shimmer className="h-8 w-24" /> : value == null ? '\u2013' : <>{value.toFixed(1)} <span className="text-base font-semibold text-ink-500">kWh</span></>}
+          </dd>
+        </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
-/* ───── Usage Chart ───── */
+/* ───── Usage chart ───── */
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
-  if (!active || !payload?.length) return null
-  return (
-    <div className="bg-slate-900 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-xl border border-slate-700">
-      <p className="text-slate-400 mb-0.5">{label}</p>
-      <p className="text-sm font-bold">{payload[0].value} kWh</p>
-    </div>
-  )
-}
-
-function UsageCard({
+function UsageSection({
   data,
   period,
   onPeriodChange,
   loading,
-  error,
-  onRetry,
+  sample,
 }: {
-  data: Array<{ name: string; value: number }>
+  data: Point[]
   period: string
   onPeriodChange: (p: 'daily' | 'weekly' | 'monthly') => void
   loading: boolean
-  error: string | null
-  onRetry: () => void
+  sample: boolean
 }) {
   const periods = ['daily', 'weekly', 'monthly'] as const
-
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-5">
-        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Energy Usage</h3>
-        <div className="flex bg-slate-100 rounded-lg p-0.5">
+    <section>
+      <SectionHead title="Energy usage" sample={sample}>
+        <div className="flex rounded-full bg-ink-100 p-1" role="group" aria-label="Chart period">
           {periods.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => onPeriodChange(p)}
-              className={`
-                px-3 py-1.5 text-[11px] font-semibold rounded-md transition-all duration-200 capitalize
-                ${period === p
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600'
-                }
-              `}
+              aria-pressed={period === p}
+              className={`h-9 px-4 rounded-full text-sm font-semibold capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-current-600 ${
+                period === p ? 'bg-navy-950 text-white' : 'text-ink-700 hover:text-ink-950'
+              }`}
             >
               {p}
             </button>
           ))}
         </div>
-      </div>
+      </SectionHead>
 
-      {error ? (
-        <div className="h-48 flex items-center justify-center">
-          <ErrorCard message={error} onRetry={onRetry} />
-        </div>
-      ) : loading ? (
-        <div className="h-48 flex items-end gap-3 px-2">
-          {[40, 65, 45, 80, 55, 70, 50].map((h, i) => (
-            <Shimmer key={i} className="flex-1 rounded-t-lg" style={{ height: `${h}%` }} />
-          ))}
-        </div>
-      ) : data.length === 0 ? (
-        <div className="h-48 flex items-center justify-center">
-          <EmptyState
-            icon={<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3v18h18" /><path d="M7 16l4-4 4 4 5-5" /></svg>}
-            title="No usage data yet"
-            subtitle="Usage will appear once your meter starts reporting"
-          />
-        </div>
-      ) : (
-        <div className="h-48 w-full">
+      <div className="h-64 w-full">
+        {loading ? (
+          <div className="flex h-full items-end gap-3">
+            {[40, 65, 45, 80, 55, 70, 50].map((h, i) => (
+              <Shimmer key={i} className="flex-1 rounded-b-none" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        ) : data.length === 0 ? (
+          <Empty title="No usage yet" note="Bars appear here once your meter starts reporting." />
+        ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} barCategoryGap="20%">
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} width={30} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(13,148,136,0.04)' }} />
-              <Bar dataKey="value" fill="#0d9488" radius={[6, 6, 0, 0]} maxBarSize={36} />
+            <BarChart data={data} barCategoryGap="22%" margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke={GRID} />
+              <XAxis dataKey="name" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} width={36} />
+              <Tooltip content={<ChartTip />} cursor={{ fill: 'oklch(0.95 0.035 182 / 0.6)' }} />
+              <Bar dataKey="value" fill={TEAL} radius={[8, 8, 0, 0]} maxBarSize={44} animationDuration={700} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   )
 }
 
-/* ───── Alerts Card ───── */
+/* ───── Alerts: rows, each with a word and a colour ───── */
 
-function AlertIcon({ type }: { type?: string }) {
-  const config: Record<string, { bg: string; color: string }> = {
-    danger: { bg: 'bg-red-100', color: '#EF4444' },
-    warning: { bg: 'bg-amber-100', color: '#F59E0B' },
-    success: { bg: 'bg-emerald-100', color: '#10B981' },
-    info: { bg: 'bg-blue-100', color: '#3B82F6' },
-  }
-  const { bg, color } = config[type || 'info'] || config.info
-
-  if (type === 'danger') return (
-    <div className={`w-8 h-8 rounded-lg ${bg} flex items-center justify-center flex-shrink-0`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-      </svg>
-    </div>
-  )
-  if (type === 'warning') return (
-    <div className={`w-8 h-8 rounded-lg ${bg} flex items-center justify-center flex-shrink-0`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-        <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
-      </svg>
-    </div>
-  )
-  if (type === 'success') return (
-    <div className={`w-8 h-8 rounded-lg ${bg} flex items-center justify-center flex-shrink-0`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
-      </svg>
-    </div>
-  )
-  return (
-    <div className={`w-8 h-8 rounded-lg ${bg} flex items-center justify-center flex-shrink-0`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
-      </svg>
-    </div>
-  )
+const ALERT_KIND: Record<string, { word: string; tone: string; dot: string }> = {
+  danger: { word: 'Urgent', tone: 'text-clay-700', dot: 'bg-clay-700' },
+  warning: { word: 'Warning', tone: 'text-sun-800', dot: 'bg-sun-500' },
+  success: { word: 'Done', tone: 'text-leaf-700', dot: 'bg-leaf-700' },
+  info: { word: 'Notice', tone: 'text-navy-700', dot: 'bg-navy-700' },
 }
 
 function timeAgo(dateStr: string): string {
@@ -422,254 +346,134 @@ function timeAgo(dateStr: string): string {
   return `${Math.floor(hrs / 24)}d ago`
 }
 
-function AlertsCard({ alerts, loading, error, onRetry }: { alerts: Alert[]; loading: boolean; error: string | null; onRetry: () => void }) {
+function AlertsSection({ alerts, loading, sample }: { alerts: Alert[]; loading: boolean; sample: boolean }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Recent Alerts</h3>
-        {alerts.length > 0 && (
-          <span className="text-[10px] font-bold text-white bg-red-500 px-2 py-0.5 rounded-full">
-            {alerts.length}
-          </span>
-        )}
-      </div>
-
-      {error ? (
-        <ErrorCard message={error} onRetry={onRetry} />
-      ) : loading ? (
-        <div className="space-y-3">
+    <section>
+      <SectionHead title="Alerts" sample={sample} />
+      {loading ? (
+        <div className="space-y-4 border-t border-ink-200 pt-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Shimmer className="w-8 h-8 rounded-lg" />
-              <div className="flex-1 space-y-1.5">
-                <Shimmer className="h-3 w-2/3" />
-                <Shimmer className="h-2.5 w-full" />
-              </div>
-            </div>
+            <Shimmer key={i} className="h-12 w-full" />
           ))}
         </div>
       ) : alerts.length === 0 ? (
-        <EmptyState
-          icon={<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 01-3.46 0" /></svg>}
-          title="No alerts"
-          subtitle="You're all caught up"
-        />
+        <div className="border-y border-ink-200">
+          <Empty title="Nothing needs you" note="Low balance and outage notices will show here." />
+        </div>
       ) : (
-        <ul className="space-y-1">
-          {alerts.slice(0, 5).map((a) => (
-            <li
-              key={a.id}
-              className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors cursor-default"
-            >
-              <AlertIcon type={a.type} />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-slate-800 text-[13px] leading-snug">{a.title ?? 'Alert'}</p>
-                <p className="text-slate-400 text-[11px] mt-0.5 leading-relaxed line-clamp-1">{a.message ?? ''}</p>
-              </div>
-              {a.created_at && (
-                <span className="text-[10px] text-slate-300 font-medium mt-0.5 flex-shrink-0 whitespace-nowrap">
-                  {timeAgo(a.created_at)}
-                </span>
-              )}
-            </li>
-          ))}
+        <ul className="border-t border-ink-200">
+          {alerts.slice(0, 5).map((a) => {
+            const kind = ALERT_KIND[a.type || 'info'] ?? ALERT_KIND.info
+            return (
+              <li key={a.id} className="border-b border-ink-200 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${kind.tone}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${kind.dot}`} aria-hidden="true" />
+                    {kind.word}
+                  </span>
+                  {a.created_at && <span className="text-xs text-ink-500 whitespace-nowrap">{timeAgo(a.created_at)}</span>}
+                </div>
+                <p className="mt-1 font-semibold text-ink-950 leading-snug">{a.title ?? 'Alert'}</p>
+                {a.message && <p className="mt-0.5 text-sm text-ink-700 leading-relaxed">{a.message}</p>}
+              </li>
+            )
+          })}
         </ul>
       )}
-    </div>
+    </section>
   )
 }
 
-/* ───── Projected Bill Card ───── */
+/* ───── Usage pattern ───── */
 
-function ProjectedBillCard({ balance, loading, firstMeter }: { balance: Balance | null; loading: boolean; firstMeter?: import('@/types/api').MeterResponse }) {
-  if (loading) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-        <Shimmer className="h-4 w-24 mb-4" />
-        <Shimmer className="h-8 w-32" />
-      </div>
-    )
-  }
+const HEAT = ['bg-current-50', 'bg-current-100', 'bg-current-200', 'bg-current-300', 'bg-current-500', 'bg-current-700']
 
-  const consumed = balance?.total_consumed_kwh ?? 0
-  const estimatedBill = consumed * 40
-
+function PatternSection({ data, loading, sample }: { data: Point[]; loading: boolean; sample: boolean }) {
+  const maxVal = Math.max(...data.map((p) => p.value), 1)
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-6 text-white">
-      <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-teal-500/10 -mr-10 -mt-10" />
-      <div className="absolute bottom-0 left-0 w-20 h-20 rounded-full bg-teal-500/5 -ml-6 -mb-6" />
-      <div className="relative">
-        <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Total Consumed</h3>
-        <p className="text-2xl font-extrabold tracking-tight">{formatNaira(estimatedBill)}</p>
-        <p className="text-[11px] text-slate-500 mt-1">{consumed.toFixed(1)} kWh consumed so far</p>
-        <Link
-          to="/recharge"
-          state={firstMeter ? { linkedMeter: firstMeter } : undefined}
-          className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-teal-400 hover:text-teal-300 transition-colors"
-        >
-          Top up now
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-          </svg>
-        </Link>
-      </div>
-    </div>
-  )
-}
-
-/* ───── Usage Heatmap (driven by daily usage data) ───── */
-
-function UsageHeatmap({ data, loading, error }: { data: Array<{ name: string; value: number }>; loading: boolean; error: string | null }) {
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Usage Pattern</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">Energy consumption breakdown</p>
-        </div>
-        <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-          <span>Low</span>
-          <div className="flex gap-0.5">
-            {['bg-teal-100', 'bg-teal-200', 'bg-teal-300', 'bg-teal-400', 'bg-teal-500', 'bg-teal-600'].map((c) => (
-              <div key={c} className={`w-3 h-3 rounded-sm ${c}`} />
-            ))}
-          </div>
-          <span>High</span>
-        </div>
-      </div>
-
-      {error ? (
-        <ErrorCard message={error} />
-      ) : loading ? (
-        <div className="grid grid-cols-12 gap-1">
+    <section>
+      <SectionHead title="Usage pattern" note="Darker squares used more." sample={sample} />
+      {loading ? (
+        <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
           {Array.from({ length: 24 }, (_, i) => (
-            <Shimmer key={i} className="aspect-square rounded-md" />
+            <Shimmer key={i} className="aspect-square rounded-lg" />
           ))}
         </div>
       ) : data.length === 0 ? (
-        <EmptyState
-          icon={<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>}
-          title="No usage pattern data"
-        />
+        <Empty title="No pattern yet" />
       ) : (
         <>
-          <div className="grid grid-cols-12 gap-1">
+          <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
             {data.slice(0, 24).map(({ name, value }, idx) => {
-              const maxVal = Math.max(...data.map((d) => d.value), 1)
-              const intensity = Math.min(5, Math.floor((value / maxVal) * 5))
-              const colors = ['bg-teal-50', 'bg-teal-100', 'bg-teal-200', 'bg-teal-300', 'bg-teal-400', 'bg-teal-500']
+              const level = Math.min(5, Math.floor((value / maxVal) * 5))
               return (
                 <div key={idx} className="group relative">
-                  <div className={`aspect-square rounded-md ${colors[intensity]} transition-all duration-200 group-hover:ring-2 group-hover:ring-teal-300 group-hover:ring-offset-1 cursor-default`} />
-                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover:block z-10">
-                    <div className="bg-slate-900 text-white text-[10px] font-medium px-2 py-1 rounded-md whitespace-nowrap shadow-lg">
-                      {name} — {value.toFixed(1)} kWh
-                    </div>
+                  <div
+                    tabIndex={0}
+                    aria-label={`${name}: ${value.toFixed(1)} kWh`}
+                    className={`aspect-square rounded-lg ${HEAT[level]} transition-transform duration-200 group-hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-950`}
+                  />
+                  <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-navy-950 px-2.5 py-1.5 text-xs font-semibold text-white group-hover:block group-focus-within:block">
+                    {name}, {value.toFixed(1)} kWh
                   </div>
                 </div>
               )
             })}
           </div>
-          {data.length >= 4 && (
-            <div className="flex justify-between mt-2 px-0.5">
-              <span className="text-[9px] text-slate-300">{data[0]?.name}</span>
-              <span className="text-[9px] text-slate-300">{data[Math.floor(data.length / 2)]?.name}</span>
-              <span className="text-[9px] text-slate-300">{data[data.length - 1]?.name}</span>
-            </div>
-          )}
+          <div className="mt-3 flex items-center justify-between text-xs text-ink-500">
+            <span>{data[0]?.name}</span>
+            <span className="flex items-center gap-1.5">
+              Less
+              {HEAT.map((c) => (
+                <span key={c} className={`h-3 w-3 rounded-sm ${c}`} />
+              ))}
+              More
+            </span>
+            <span>{data[Math.min(data.length, 24) - 1]?.name}</span>
+          </div>
         </>
       )}
-    </div>
+    </section>
   )
 }
 
-/* ───── Weekly Trend Chart ───── */
+/* ───── Weekly trend ───── */
 
-function WeeklyTrendCard({ data, loading, error, onRetry }: { data: Array<{ name: string; value: number }>; loading: boolean; error: string | null; onRetry: () => void }) {
-  const totalKwh = data.reduce((sum, d) => sum + d.value, 0)
-
+function WeeklySection({ data, loading, sample }: { data: Point[]; loading: boolean; sample: boolean }) {
+  const total = data.reduce((sum, p) => sum + p.value, 0)
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Weekly Trend</h3>
-          <p className="text-[11px] text-slate-400 mt-0.5">kWh consumed per day</p>
-        </div>
-        {data.length > 0 && (
-          <div className="text-right">
-            <p className="text-lg font-bold text-slate-900">{totalKwh.toFixed(0)} <span className="text-xs font-medium text-slate-400">kWh</span></p>
-          </div>
+    <section>
+      <SectionHead title="This week" note="kWh used each day." sample={sample}>
+        {data.length > 0 && !loading && (
+          <p className="font-display text-3xl font-bold text-ink-950 tnum">
+            {total.toFixed(0)} <span className="text-base font-semibold text-ink-500">kWh</span>
+          </p>
         )}
-      </div>
-
-      {error ? (
-        <ErrorCard message={error} onRetry={onRetry} />
-      ) : loading ? (
-        <Shimmer className="h-36 w-full rounded-xl" />
-      ) : data.length === 0 ? (
-        <EmptyState
-          icon={<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>}
-          title="No weekly data yet"
-        />
-      ) : (
-        <div className="h-36 w-full">
+      </SectionHead>
+      <div className="h-48 w-full">
+        {loading ? (
+          <Shimmer className="h-full w-full" />
+        ) : data.length === 0 ? (
+          <Empty title="No week to show yet" />
+        ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data}>
+            <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
               <defs>
-                <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0d9488" stopOpacity={0.15} />
-                  <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
+                <linearGradient id="egTrend" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={TEAL} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={TEAL} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} width={30} />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null
-                  return (
-                    <div className="bg-slate-900 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-xl border border-slate-700">
-                      <p className="text-slate-400 mb-0.5">{label}</p>
-                      <p className="text-sm font-bold">{payload[0].value} kWh</p>
-                      <p className="text-[10px] text-slate-400">{formatNaira((payload[0].value as number) * 40)}</p>
-                    </div>
-                  )
-                }}
-              />
-              <Area type="monotone" dataKey="value" stroke="#0d9488" strokeWidth={2} fill="url(#trendGradient)" dot={{ r: 3, fill: '#0d9488', strokeWidth: 0 }} activeDot={{ r: 5, fill: '#0d9488' }} />
+              <CartesianGrid vertical={false} stroke={GRID} />
+              <XAxis dataKey="name" tick={TICK} axisLine={false} tickLine={false} />
+              <YAxis tick={TICK} axisLine={false} tickLine={false} width={36} />
+              <Tooltip content={<ChartTip />} />
+              <Area type="monotone" dataKey="value" stroke={TEAL} strokeWidth={3} fill="url(#egTrend)" dot={false} activeDot={{ r: 6, fill: 'oklch(0.78 0.15 80)', stroke: 'oklch(0.20 0.06 240)', strokeWidth: 2 }} animationDuration={900} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* ───── Quick Stats Row ───── */
-
-function QuickStats({ balance, loading }: { balance: Balance | null; loading: boolean }) {
-  const consumed = balance?.total_consumed_kwh ?? 0
-  const recharged = balance?.total_recharged_kwh ?? 0
-
-  const stats = [
-    { label: 'Recharged', value: loading ? '...' : `${recharged.toFixed(1)} kWh` },
-    { label: 'Consumed', value: loading ? '...' : `${consumed.toFixed(1)} kWh` },
-    { label: 'Remaining', value: loading ? '...' : formatNaira(balance?.balance_naira ?? 0) },
-  ]
-
-  return (
-    <div className="grid grid-cols-3 gap-3">
-      {stats.map(({ label, value }) => (
-        <div key={label} className="bg-white rounded-2xl border border-slate-200/60 shadow-sm p-4">
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{label}</p>
-          {loading ? (
-            <Shimmer className="h-5 w-16 mt-2" />
-          ) : (
-            <p className="text-lg font-bold text-slate-900 mt-1">{value}</p>
-          )}
-        </div>
-      ))}
-    </div>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -685,7 +489,6 @@ export function Dashboard() {
   const firstMeter = useMetersStore((s) => s.meters[0])
   const alerts = useNotificationsStore((s) => s.alerts)
   const loadingAlerts = useNotificationsStore((s) => s.loading)
-  const fetchAlerts = useNotificationsStore((s) => s.fetch)
 
   // ── Poll notifications every 30s for near-real-time badge/alert updates ──
   usePolling(() => {
@@ -698,7 +501,7 @@ export function Dashboard() {
   const [loadingUsage, setLoadingUsage] = useState(true)
   const [, setUsageError] = useState<string | null>(null)
 
-  const [weeklyData, setWeeklyData] = useState<Array<{ name: string; value: number }>>([])
+  const [weeklyData, setWeeklyData] = useState<Point[]>([])
   const [loadingWeekly, setLoadingWeekly] = useState(true)
   const [, setWeeklyError] = useState<string | null>(null)
 
@@ -728,64 +531,42 @@ export function Dashboard() {
 
   useEffect(() => { fetchWeekly() }, [fetchWeekly])
 
-  // Derived — fall back to demo data when API returns empty
+  // Derived. Sample data stands in when the API returns nothing, and is labelled as such.
   const firstName = user?.name?.split(' ')[0] ?? ''
   const realChartData = usage?.data ?? []
-  const chartData = realChartData.length > 0 ? realChartData : demoPeriodMap[usagePeriod] ?? demoUsageDaily
-  const isDemo = realChartData.length === 0
-  const todayUsage = chartData.reduce((a, b) => a + b.value, 0)
-  const displayAlerts = alerts.length > 0 ? alerts : demoAlerts
-  const displayWeekly = weeklyData.length > 0 ? weeklyData : demoWeeklyTrend
-  const heatmapData = realChartData.length > 0 ? realChartData : demoHeatmapData
+  const usageIsSample = realChartData.length === 0
+  const chartData = usageIsSample ? demoPeriodMap[usagePeriod] ?? demoUsageDaily : realChartData
+  const alertsAreSample = alerts.length === 0
+  const displayAlerts = alertsAreSample ? demoAlerts : alerts
+  const weeklyIsSample = weeklyData.length === 0
+  const displayWeekly = weeklyIsSample ? demoWeeklyTrend : weeklyData
+  const heatmapData = usageIsSample ? demoHeatmapData : realChartData
 
   return (
-    <div className="max-w-6xl mx-auto animate-fade-in-up space-y-5">
-      {/* Greeting */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          {getGreeting()}{firstName ? `, ${firstName}` : ''}
-        </h1>
-        <p className="text-slate-400 text-sm mt-0.5">Here's your energy overview for today.</p>
+    <div className="max-w-6xl mx-auto space-y-10 sm:space-y-12">
+      <BalanceHero
+        greeting={`${getGreeting()}${firstName ? `, ${firstName}` : ''}`}
+        balance={balance}
+        loading={loadingBalance}
+        error={balanceError}
+        onRetry={refreshBalance}
+        firstMeter={firstMeter}
+      />
+
+      <Figures
+        balance={balance}
+        loading={loadingBalance}
+        chartTotal={usageIsSample || loadingUsage ? null : chartData.reduce((a, b) => a + b.value, 0)}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-x-14 gap-y-12">
+        <UsageSection data={chartData} period={usagePeriod} onPeriodChange={setUsagePeriod} loading={loadingUsage} sample={usageIsSample && !loadingUsage} />
+        <AlertsSection alerts={displayAlerts} loading={loadingAlerts} sample={alertsAreSample && !loadingAlerts} />
       </div>
 
-      {/* Quick actions */}
-      <QuickActions />
-
-      {/* Quick Stats */}
-      <QuickStats balance={balance} loading={loadingBalance} />
-
-      {/* Main grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        {/* Left column */}
-        <div className="lg:col-span-2 space-y-5">
-          <BalanceCard
-            balance={balance}
-            todayKwh={isDemo ? 24 : todayUsage}
-            loading={loadingBalance}
-            error={balanceError}
-            onRetry={refreshBalance}
-          />
-          <ProjectedBillCard balance={balance} loading={loadingBalance} firstMeter={firstMeter} />
-        </div>
-
-        {/* Right column */}
-        <div className="lg:col-span-3 space-y-5">
-          <UsageCard
-            data={chartData}
-            period={usagePeriod}
-            onPeriodChange={setUsagePeriod}
-            loading={loadingUsage}
-            error={null}
-            onRetry={fetchUsage}
-          />
-          <AlertsCard alerts={displayAlerts} loading={loadingAlerts} error={null} onRetry={fetchAlerts} />
-        </div>
-      </div>
-
-      {/* Full width section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <UsageHeatmap data={heatmapData} loading={loadingUsage} error={null} />
-        <WeeklyTrendCard data={displayWeekly} loading={loadingWeekly} error={null} onRetry={fetchWeekly} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-14 gap-y-12">
+        <PatternSection data={heatmapData} loading={loadingUsage} sample={usageIsSample && !loadingUsage} />
+        <WeeklySection data={displayWeekly} loading={loadingWeekly} sample={weeklyIsSample && !loadingWeekly} />
       </div>
     </div>
   )

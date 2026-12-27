@@ -7,6 +7,9 @@ import { Input } from '@/components/Input'
 import { AlertBadge } from '@/components/AlertBadge'
 import { useToast } from '@/components/ToastNotification'
 import type { MeterResponse } from '@/types/api'
+import { StatusWord } from '@/components/StatusWord'
+import { Bolt } from '@/components/brand/Bolt'
+import { groupDigits } from '@/lib/format'
 
 export function MyMeters() {
   const toast = useToast()
@@ -62,39 +65,45 @@ export function MyMeters() {
     }
   }
 
+  const figures = [
+    { label: 'Linked', value: meters.length },
+    { label: 'Active', value: meters.filter((m) => m.status === 'active').length },
+    { label: 'Prepaid', value: meters.filter((m) => m.meter_type?.toLowerCase() === 'prepaid').length },
+  ]
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6 animate-fade-in-up">
-
+    <div className="max-w-3xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">My Meters</h1>
-          <p className="text-sm text-slate-500 mt-1">Manage your linked meters</p>
+          <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-ink-950 tracking-tight leading-[0.95]">My Meters</h1>
+          <p className="mt-3 text-lg text-ink-700">Every meter you top up, in one place.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowLink(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-teal-600/20 active:scale-95"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-          Link Meter
-        </button>
+        {!showLink && (
+          <Button onClick={() => setShowLink(true)}>
+            <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" strokeWidth={2.4} stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Link Meter
+          </Button>
+        )}
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-3 gap-3">
-        <StatPill label="Linked" value={meters.length} color="teal" />
-        <StatPill label="Active" value={meters.filter(m => m.status === 'active').length} color="emerald" />
-        <StatPill label="Prepaid" value={meters.filter(m => m.meter_type?.toLowerCase() === 'prepaid').length} color="amber" />
-      </div>
+      {/* Figures */}
+      <dl className="mt-8 grid grid-cols-3 border-y border-ink-200 divide-x divide-ink-200">
+        {figures.map(({ label, value }) => (
+          <div key={label} className="py-4 px-4 first:pl-0">
+            <dt className="text-sm font-medium text-ink-500">{label}</dt>
+            <dd className="mt-0.5 font-display text-4xl font-extrabold text-ink-950 tnum">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {/* Link Meter — inline card */}
+      {/* Link a meter, inline */}
       {showLink && (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] p-5 sm:p-6 animate-fade-in-up space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-800">Link New Meter</h3>
-            <button type="button" onClick={resetLink} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        <section aria-labelledby="link-title" className="eg-enter mt-8 rounded-3xl bg-surface border border-ink-200 p-6 sm:p-8 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="link-title" className="font-display text-2xl font-bold text-ink-950">Link New Meter</h2>
+            <button type="button" onClick={resetLink} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-full hover:bg-ink-100 transition-colors text-ink-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-current-600">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
 
@@ -105,45 +114,37 @@ export function MyMeters() {
               <Input
                 label="Meter number"
                 placeholder="e.g. 12345678901"
+                inputMode="numeric"
                 value={meterNumber}
                 onChange={(e) => setMeterNumber(e.target.value)}
                 disabled={verifyLoading}
+                className="font-display text-xl font-semibold tracking-wide tnum"
               />
-              <Button
-                fullWidth
-                loading={verifyLoading}
-                onClick={handleVerify}
-                className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-              >
+              <Button size="lg" fullWidth loading={verifyLoading} onClick={handleVerify}>
                 Verify meter
               </Button>
             </div>
           )}
 
           {linkStep === 'confirm' && verifiedMeter && (
-            <div className="space-y-4">
-              <div className="rounded-xl bg-slate-50 border border-slate-100 divide-y divide-slate-100 overflow-hidden">
+            <div className="space-y-5">
+              <div>
+                <p className="text-sm text-ink-500">This meter belongs to</p>
+                <p className="mt-0.5 font-display text-3xl font-extrabold text-ink-950 leading-tight">{verifiedMeter.customer_name || '\u2014'}</p>
+              </div>
+              <dl className="border-y border-ink-200 divide-y divide-ink-200">
                 <DetailRow label="Customer" value={verifiedMeter.customer_name || '\u2014'} />
-                <DetailRow label="Meter number" value={verifiedMeter.meter_number || '\u2014'} />
+                <DetailRow label="Meter number" value={groupDigits(verifiedMeter.meter_number) || '\u2014'} />
                 <DetailRow label="Disco" value={verifiedMeter.disco_name || '\u2014'} />
                 <DetailRow label="Type" value={verifiedMeter.meter_type || '\u2014'} />
                 <DetailRow label="Status" value={verifiedMeter.status || '\u2014'} />
-              </div>
+              </dl>
 
-              <div className="flex gap-3">
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  onClick={() => { setLinkStep('input'); setVerifiedMeter(null); setError('') }}
-                  className="rounded-xl border-2 border-slate-200 hover:border-slate-300"
-                >
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
+                <Button variant="secondary" size="lg" fullWidth onClick={() => { setLinkStep('input'); setVerifiedMeter(null); setError('') }}>
                   Try another
                 </Button>
-                <Button
-                  fullWidth
-                  onClick={handleLink}
-                  className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl"
-                >
+                <Button size="lg" fullWidth onClick={handleLink}>
                   Link meter
                 </Button>
               </div>
@@ -151,122 +152,82 @@ export function MyMeters() {
           )}
 
           {linkStep === 'linking' && (
-            <div className="text-center py-6">
-              <div className="w-7 h-7 border-[3px] border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto" />
-              <p className="text-sm text-slate-500 mt-3">Linking meter...</p>
+            <div className="text-center py-8" role="status">
+              <div className="w-8 h-8 border-[3px] border-current-200 border-t-current-600 rounded-full animate-spin mx-auto" />
+              <p className="text-ink-700 mt-3">Linking meter...</p>
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      {/* Meters List */}
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="w-8 h-8 border-[3px] border-teal-200 border-t-teal-600 rounded-full animate-spin" />
-        </div>
-      ) : fetchError ? (
-        <AlertBadge variant="danger" message={fetchError} />
-      ) : meters.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-10 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-slate-300" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
+      {/* Meters list */}
+      <div className="mt-8">
+        {loading ? (
+          <div className="border-t border-ink-200" role="status" aria-label="Loading meters">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex items-center justify-between border-b border-ink-200 py-6">
+                <div className="h-8 w-48 animate-pulse rounded-lg bg-ink-200" />
+                <div className="h-11 w-28 animate-pulse rounded-xl bg-ink-200" />
+              </div>
+            ))}
           </div>
-          <p className="text-lg font-bold text-slate-800">No meters linked yet</p>
-          <p className="text-sm text-slate-500 mt-1 mb-5">Link your first meter to start recharging</p>
-          <Button onClick={() => setShowLink(true)} className="bg-teal-600 hover:bg-teal-500 border-0 rounded-xl">
-            Link your first meter
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {meters.map((meter) => (
-            <MeterCard key={meter.id} meter={meter} />
-          ))}
-
-          {/* Add another */}
-          <button
-            type="button"
-            onClick={() => setShowLink(true)}
-            className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-dashed border-slate-200 hover:border-teal-300 text-sm font-semibold text-slate-400 hover:text-teal-600 transition-all"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-            Link another meter
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/* ─── Meter Card ─── */
-function MeterCard({ meter }: { meter: MeterResponse }) {
-  const isActive = meter.status === 'active'
-
-  return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] p-5 hover:shadow-md transition-all">
-      <div className="flex items-start gap-4">
-        {/* Icon */}
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-teal-50 text-teal-600' : 'bg-slate-100 text-slate-400'}`}>
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
-        </div>
-
-        {/* Details */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <p className="text-sm font-bold text-slate-800 truncate">{meter.customer_name || 'Meter'}</p>
-            <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0 ${
-              isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
-            }`}>
-              {meter.status}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500">{meter.meter_number}</p>
-          <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
-            <span className={`px-2 py-0.5 rounded-md font-semibold ${
-              meter.meter_type?.toLowerCase() === 'prepaid' ? 'bg-slate-100 text-slate-600' : 'bg-teal-50 text-teal-700'
-            }`}>
-              {meter.meter_type || 'Unknown'}
-            </span>
-            {meter.created_at && (
-              <span>Linked {new Date(meter.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        ) : fetchError ? (
+          <AlertBadge variant="danger" message={fetchError} />
+        ) : meters.length === 0 ? (
+          <div className="border-y border-ink-200 py-16 text-center">
+            <p className="font-display text-3xl font-bold text-ink-950">No meters linked yet</p>
+            <p className="mt-2 mb-6 text-ink-700 max-w-sm mx-auto">Link a meter once and topping it up takes two taps: pick it, enter an amount.</p>
+            {!showLink && (
+              <Button size="lg" onClick={() => setShowLink(true)}>
+                Link your first meter
+              </Button>
             )}
           </div>
-        </div>
-
-        {/* Recharge button */}
-        <Link
-          to={`/recharge`}
-          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded-xl transition-all shadow-sm shadow-teal-600/20 active:scale-95"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" /></svg>
-          Top Up
-        </Link>
+        ) : (
+          <ul className="border-t border-ink-200">
+            {meters.map((meter, i) => (
+              <MeterRow key={meter.id} meter={meter} index={i} />
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )
 }
 
-/* ─── Stat pill ─── */
-function StatPill({ label, value, color }: { label: string; value: number; color: string }) {
-  const colorMap: Record<string, string> = {
-    teal: 'bg-teal-50 text-teal-700 border-teal-100',
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    amber: 'bg-amber-50 text-amber-700 border-amber-100',
-  }
+/* ─── Meter row ─── */
+function MeterRow({ meter, index }: { meter: MeterResponse; index: number }) {
   return (
-    <div className={`rounded-xl border p-3 text-center ${colorMap[color] || colorMap.teal}`}>
-      <p className="text-xl font-extrabold">{value}</p>
-      <p className="text-[10px] font-semibold uppercase tracking-wider opacity-70">{label}</p>
-    </div>
+    <li className="eg-rise flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-ink-200 py-5" style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-display text-2xl font-bold text-ink-950 truncate">{meter.customer_name || 'Meter'}</p>
+        <p className="mt-0.5 font-display text-lg font-semibold text-ink-700 tnum tracking-wide">{groupDigits(meter.meter_number)}</p>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-500">
+          <StatusWord status={meter.status} />
+          <span className="capitalize">{meter.meter_type || 'Unknown type'}</span>
+          {meter.created_at && (
+            <span>Linked {new Date(meter.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          )}
+        </p>
+      </div>
+      <Link
+        to="/recharge"
+        state={{ linkedMeter: meter }}
+        className="group inline-flex h-12 items-center gap-2 rounded-xl bg-navy-950 px-5 font-semibold text-white transition-colors hover:bg-navy-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current-600"
+      >
+        <Bolt className="h-4 w-4 text-sun-500 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-125" />
+        Top Up
+      </Link>
+    </li>
   )
 }
 
 /* ─── Detail row ─── */
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <span className="text-sm text-slate-500">{label}</span>
-      <span className="text-sm font-semibold text-slate-800">{value}</span>
+    <div className="flex items-baseline justify-between gap-6 py-3.5">
+      <dt className="text-ink-500">{label}</dt>
+      <dd className="font-semibold text-ink-950 text-right capitalize tnum">{value}</dd>
     </div>
   )
 }

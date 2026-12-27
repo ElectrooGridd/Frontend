@@ -46,9 +46,9 @@ export function ResetPassword() {
   // Success state
   if (success) {
     return (
-      <div className="animate-fade-in-up text-center">
+      <div className="eg-enter text-center">
         <div className="mb-6">
-          <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-emerald-50 to-green-100 flex items-center justify-center shadow-sm">
+          <div className="w-20 h-20 mx-auto rounded-full bg-leaf-100 text-leaf-700 flex items-center justify-center shadow-sm">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
               <circle cx="20" cy="20" r="16" stroke="#22C55E" strokeWidth="2" opacity="0.3" />
               <circle cx="20" cy="20" r="16" stroke="#22C55E" strokeWidth="2" strokeDasharray="100" strokeDashoffset="0" className="animate-fade-in" />
@@ -57,9 +57,9 @@ export function ResetPassword() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.08)] border border-slate-100 p-6 sm:p-8">
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Password updated</h2>
-          <p className="text-slate-500 text-[15px] mb-6">
+        <div className="mt-2">
+          <h2 className="font-display text-3xl font-bold text-ink-950 mb-2">Password updated</h2>
+          <p className="text-ink-700 text-base mb-6">
             Your password has been reset successfully. You can now sign in with your new password.
           </p>
           <Button fullWidth size="lg" onClick={() => navigate('/login')}>
@@ -73,19 +73,19 @@ export function ResetPassword() {
   // Missing token state
   if (!token) {
     return (
-      <div className="animate-fade-in-up text-center">
+      <div className="eg-enter text-center">
         <div className="mb-6">
-          <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-red-50 to-rose-100 flex items-center justify-center shadow-sm">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" className="text-red-500">
+          <div className="w-20 h-20 mx-auto rounded-full bg-clay-100 text-clay-700 flex items-center justify-center shadow-sm">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" className="text-clay-700">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
               <path d="M12 8v4M12 16h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.08)] border border-slate-100 p-6 sm:p-8">
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Invalid link</h2>
-          <p className="text-slate-500 text-[15px] mb-6">
+        <div className="mt-2">
+          <h2 className="font-display text-3xl font-bold text-ink-950 mb-2">Invalid link</h2>
+          <p className="text-ink-700 text-base mb-6">
             This reset link is invalid or has expired. Please request a new one.
           </p>
           <Link to="/forgot-password">
@@ -100,11 +100,11 @@ export function ResetPassword() {
 
   // Form state
   return (
-    <div className="animate-fade-in-up">
+    <div className="eg-enter">
       {/* Icon */}
       <div className="mb-6">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-100 flex items-center justify-center shadow-sm">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-teal-600">
+        <div className="w-14 h-14 rounded-2xl bg-current-100 text-current-700 flex items-center justify-center shadow-sm">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-current-700">
             <path d="M15.5 7.5l-1.342-1.342A2 2 0 0 0 12.744 5.5H8.5A2.5 2.5 0 0 0 6 8v8a2.5 2.5 0 0 0 2.5 2.5h7A2.5 2.5 0 0 0 18 16v-4.244a2 2 0 0 0-.659-1.414L15.5 7.5z" stroke="currentColor" strokeWidth="1.5" />
             <path d="M12 12v4M12 12l2 2M12 12l-2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -113,16 +113,16 @@ export function ResetPassword() {
 
       {/* Heading */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-ink-950 tracking-tight leading-[0.95]">
           Set new password
         </h1>
-        <p className="mt-2 text-slate-500 text-[15px]">
+        <p className="mt-4 text-ink-700 text-lg">
           Choose a strong password to secure your account.
         </p>
       </div>
 
       {/* Form card */}
-      <div className="bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.08)] border border-slate-100 p-6 sm:p-8">
+      <div className="mt-2">
         <form onSubmit={handleSubmit} className="space-y-5">
           {error && (
             <div className="animate-scale-in">
@@ -143,7 +143,7 @@ export function ResetPassword() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-[34px] p-1 text-slate-400 hover:text-slate-600 transition-colors"
+              className="absolute right-3 top-[38px] p-2 rounded-lg text-ink-500 hover:text-ink-900 transition-colors"
               tabIndex={-1}
             >
               {showPassword ? (
@@ -179,7 +179,7 @@ export function ResetPassword() {
                     <circle cx="8" cy="8" r="6" fill="#22C55E" opacity="0.15" />
                     <path d="M5.5 8l2 2 3-3" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
-                  <span className="text-xs font-medium text-emerald-600">Passwords match</span>
+                  <span className="text-xs font-medium text-leaf-700">Passwords match</span>
                 </>
               ) : (
                 <>
@@ -187,7 +187,7 @@ export function ResetPassword() {
                     <circle cx="8" cy="8" r="6" fill="#EF4444" opacity="0.15" />
                     <path d="M6 6l4 4M10 6l-4 4" stroke="#EF4444" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
-                  <span className="text-xs font-medium text-red-500">Passwords don&apos;t match</span>
+                  <span className="text-xs font-medium text-clay-700">Passwords don&apos;t match</span>
                 </>
               )}
             </div>
@@ -199,8 +199,8 @@ export function ResetPassword() {
         </form>
       </div>
 
-      <p className="mt-8 text-center text-sm text-slate-500">
-        <Link to="/login" className="text-teal-600 font-semibold hover:text-teal-700 transition-colors inline-flex items-center gap-1">
+      <p className="mt-8 text-base text-ink-700">
+        <Link to="/login" className="text-current-700 font-semibold underline-offset-4 hover:underline transition-colors inline-flex items-center gap-1">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>

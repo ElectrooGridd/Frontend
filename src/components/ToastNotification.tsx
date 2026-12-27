@@ -22,17 +22,15 @@ export function Toaster({ children }: { children?: ReactNode }) {
   return (
     <ToastContext.Provider value={{ show }}>
       {children}
-      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:max-w-sm z-50 space-y-2">
+      <div className="fixed bottom-24 md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-[80] space-y-2 font-body" aria-live="polite">
         {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`
-              rounded-card shadow-soft-md p-4 border
-              ${t.type === 'success' ? 'bg-success/10 border-success/20 text-success' : ''}
-              ${t.type === 'error' ? 'bg-danger/10 border-danger/20 text-danger' : ''}
-              ${t.type === 'info' || !t.type ? 'bg-card border-gray-200 text-text-primary' : ''}
-            `}
-          >
+          <div key={t.id} className="eg-enter flex items-center gap-3 rounded-2xl bg-navy-950 px-4 py-3.5 text-[15px] font-semibold text-white shadow-raised">
+            <span
+              className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${
+                t.type === 'success' ? 'bg-sun-500' : t.type === 'error' ? 'bg-clay-700' : 'bg-current-300'
+              }`}
+              aria-hidden="true"
+            />
             {t.message}
           </div>
         ))}

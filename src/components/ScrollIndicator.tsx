@@ -34,10 +34,10 @@ export function ScrollIndicator() {
         aria-valuenow={Math.round(progress)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="fixed top-0 left-0 right-0 h-1 z-[70] pointer-events-none"
+        className="fixed top-0 left-0 right-0 h-0.5 z-[70] pointer-events-none"
       >
         <div
-          className="h-full bg-gradient-to-r from-teal-400 via-emerald-400 to-teal-500 transition-[width] duration-75"
+          className="h-full bg-current-600 transition-[width] duration-75"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -47,8 +47,8 @@ export function ScrollIndicator() {
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="Back to top"
         className={`
-          fixed bottom-6 right-6 z-[65] w-12 h-12 rounded-full bg-teal-500 hover:bg-teal-400 text-white
-          shadow-lg shadow-teal-500/30 flex items-center justify-center transition-all duration-300
+          fixed bottom-6 right-6 z-[65] w-12 h-12 rounded-full bg-navy-800 hover:bg-navy-900 text-white
+          shadow-raised flex items-center justify-center transition-all duration-300
           ${showTop ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-4 pointer-events-none'}
         `}
       >

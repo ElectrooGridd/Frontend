@@ -5,7 +5,7 @@
     <link rel="icon" type="image/png" href="/images/logo.png" />
     <link rel="apple-touch-icon" href="/images/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0d9488" />
+    <meta name="theme-color" content="#04192c" />
 
     <title>ElectroGrid – Prepaid Meter Recharge & Electricity Tokens in Nigeria</title>
     <meta name="description" content="ElectroGrid is the fastest way to recharge your prepaid electricity meter in Nigeria. Buy DISCO tokens instantly, track usage, and manage multiple meters from one dashboard." />
@@ -104,18 +104,24 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700;800&family=Reddit+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700;800&family=Reddit+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" /></noscript>
     <style>
-      #preloader{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;inset:0;background:#f8fafc;z-index:9999;transition:opacity .3s}
+      /* Shown until React mounts. Night navy, so the page opens on the same sky as the hero. */
+      #preloader{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;inset:0;background:#04192c;background:oklch(0.20 0.06 240);z-index:9999;transition:opacity .3s}
       #preloader.hide{opacity:0;pointer-events:none}
-      #preloader img{width:56px;height:56px;object-fit:contain;margin-bottom:20px;animation:preloader-pulse 1.6s ease-in-out infinite}
-      #preloader-bar{width:120px;height:3px;background:#e2e8f0;border-radius:3px;overflow:hidden}
-      #preloader-bar::after{content:'';display:block;width:40%;height:100%;background:#0d9488;border-radius:3px;animation:preloader-slide 1s ease-in-out infinite}
+      #preloader svg{width:48px;height:56px;margin-bottom:22px;fill:#fff;animation:preloader-pulse 1.6s ease-in-out infinite}
+      #preloader-bar{width:120px;height:3px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
+      #preloader-bar::after{content:'';display:block;width:40%;height:100%;background:#eaa92c;background:oklch(0.78 0.15 80);border-radius:3px;animation:preloader-slide 1s ease-in-out infinite}
       @keyframes preloader-pulse{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
       @keyframes preloader-slide{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+      @media (prefers-reduced-motion:reduce){#preloader svg{animation:none}#preloader-bar::after{animation:none;width:100%;opacity:.6}}
     </style>
   </head>
   <body>
     <div id="preloader">
-      <img src="/images/logo.png" alt="ElectroGrid" />
+      <svg viewBox="681 450 570 660" role="img" aria-label="Electro Grid">
+        <path d="M727 450H1205a46 46 0 0 1 46 46V605q0 18-13 32L935 585q-5 0-4 4l17 60-232 2a46 46 0 0 1-35-46V496a46 46 0 0 1 46-46Z" />
+        <path d="M695 666l309 54q5 0 4-4l-17-59 225-2a46 46 0 0 1 35 45V810a46 46 0 0 1-46 46H727a46 46 0 0 1-46-46V700q0-20 14-34Z" />
+        <path d="M769 894H1163a197 214 0 0 1-394 0Z" />
+      </svg>
       <div id="preloader-bar"></div>
     </div>
     <div id="root"></div>

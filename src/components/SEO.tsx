@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async'
 
 const SITE_URL = 'https://www.electrogrid.ng'
-const DEFAULT_IMAGE = `${SITE_URL}/images/logo.png`
+const DEFAULT_IMAGE = `${SITE_URL}/images/share.png`
 
 type SEOProps = {
   title: string

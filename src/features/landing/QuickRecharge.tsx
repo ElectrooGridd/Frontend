@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { quickRechargeService, type QuickVerifyResponse } from '@/services/quickRechargeService'
 import { Events, trackEvent } from '@/services/analytics'
+import { lights } from '@/components/brand/lights'
 
 type Step = 'meter' | 'confirm' | 'amount'
 
@@ -73,7 +74,9 @@ export function QuickRecharge({ onRequestWaitlist }: Props) {
         disco: res.disco_name ?? '',
       })
       setStep('confirm')
+      lights.surge()
     } catch (e) {
+      lights.blackout()
       setError(e instanceof Error ? e.message : 'We could not check that meter. Try again.')
     } finally {
       setLoading(false)
@@ -148,7 +151,10 @@ export function QuickRecharge({ onRequestWaitlist }: Props) {
               autoComplete="off"
               placeholder="e.g. 45201234567"
               value={meterNumber}
-              onChange={(e) => setMeterNumber(e.target.value.replace(/[^0-9\s]/g, ''))}
+              onChange={(e) => {
+                setMeterNumber(e.target.value.replace(/[^0-9\s]/g, ''))
+                lights.spark()
+              }}
               disabled={loading}
               aria-describedby={error ? errorId : undefined}
               className={`${field} px-4 font-display text-xl font-semibold tracking-wide tnum`}

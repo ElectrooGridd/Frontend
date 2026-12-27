@@ -3,9 +3,10 @@ import { SEO } from '@/components/SEO'
 import { ScrollIndicator } from '@/components/ScrollIndicator'
 import { WaitlistModal } from '@/components/WaitlistModal'
 import { Logo } from '@/components/brand/Logo'
+import { Bolt } from '@/components/brand/Bolt'
 import { Events, trackEvent } from '@/services/analytics'
 import { QuickRecharge } from './QuickRecharge'
-import { LightsCanvas } from './LightsCanvas'
+import { LightsCanvas } from '@/components/brand/LightsCanvas'
 import { MeterDevice } from './MeterDevice'
 import { Reveal } from './Reveal'
 
@@ -78,12 +79,6 @@ const focusRing =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current-600'
 
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-
-const Bolt = ({ className = '' }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-    <path d="M13.5 1.5 4 13.5h6.2L8.9 22.5 20 9.6h-6.6l.1-8.1Z" />
-  </svg>
-)
 
 /* ------------------------------------------------------------------ */
 /*  How it works: steps beside a meter that plays them                 */
@@ -367,7 +362,8 @@ export function Landing() {
           {/* ───────────── CLOSING: back to the street ───────────── */}
           <section className="relative bg-navy-950 text-white overflow-hidden">
             <LightsCanvas
-              origin={{ x: 0.5, y: 1 }}
+              originX={0.5}
+              originY={1}
               density={0.28}
               className="absolute inset-0 h-full w-full [mask-image:linear-gradient(to_top,black_0%,transparent_55%)]"
             />

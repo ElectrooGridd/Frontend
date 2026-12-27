@@ -25,10 +25,10 @@ export function Register() {
     if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++
     if (/\d/.test(password)) score++
     if (/[^A-Za-z0-9]/.test(password)) score++
-    if (score <= 1) return { level: 1, label: 'Weak', color: 'bg-red-400' }
-    if (score <= 2) return { level: 2, label: 'Fair', color: 'bg-amber-400' }
-    if (score <= 3) return { level: 3, label: 'Good', color: 'bg-teal-400' }
-    return { level: 4, label: 'Strong', color: 'bg-emerald-500' }
+    if (score <= 1) return { level: 1, label: 'Weak', color: 'bg-clay-700' }
+    if (score <= 2) return { level: 2, label: 'Fair', color: 'bg-sun-500' }
+    if (score <= 3) return { level: 3, label: 'Good', color: 'bg-current-500' }
+    return { level: 4, label: 'Strong', color: 'bg-leaf-700' }
   })()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,19 +73,19 @@ export function Register() {
       description="Sign up free to recharge prepaid electricity meters, track token history, and manage multiple meters on ElectroGrid."
       path="/register"
     />
-    <div className="animate-fade-in-up">
+    <div className="eg-enter">
       {/* Heading */}
       <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="font-display text-5xl sm:text-6xl font-extrabold text-ink-950 tracking-tight leading-[0.95]">
           Create your account
         </h1>
-        <p className="mt-2 text-slate-500 text-[15px]">
-          Join thousands managing their energy smarter.
+        <p className="mt-4 text-ink-700 text-lg">
+          It takes a minute. Then every meter you top up lives in one place.
         </p>
       </div>
 
       {/* Form card */}
-      <div className="bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.08)] border border-slate-100 p-6 sm:p-8">
+      <div className="mt-2">
         <form onSubmit={handleSubmit} className="space-y-5">
           {error && (
             <div className="animate-scale-in">
@@ -140,7 +140,7 @@ export function Register() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-[34px] p-1 text-slate-400 hover:text-slate-600 transition-colors"
+                className="absolute right-3 top-[38px] p-2 rounded-lg text-ink-500 hover:text-ink-900 transition-colors"
                 tabIndex={-1}
               >
                 {showPassword ? (
@@ -164,15 +164,15 @@ export function Register() {
                     <div
                       key={i}
                       className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-                        i <= passwordStrength.level ? passwordStrength.color : 'bg-slate-200'
+                        i <= passwordStrength.level ? passwordStrength.color : 'bg-ink-200'
                       }`}
                     />
                   ))}
                 </div>
                 <p className={`text-xs font-medium ${
-                  passwordStrength.level <= 1 ? 'text-red-500' :
-                  passwordStrength.level <= 2 ? 'text-amber-500' :
-                  'text-emerald-600'
+                  passwordStrength.level <= 1 ? 'text-clay-700' :
+                  passwordStrength.level <= 2 ? 'text-sun-700' :
+                  'text-leaf-700'
                 }`}>
                   {passwordStrength.label} password
                 </p>
@@ -189,7 +189,7 @@ export function Register() {
                 onChange={(e) => setAgreeTerms(e.target.checked)}
                 className="peer sr-only"
               />
-              <div className="w-5 h-5 rounded-md border-2 border-slate-300 bg-white peer-checked:bg-teal-600 peer-checked:border-teal-600 transition-all duration-200 flex items-center justify-center group-hover:border-teal-400">
+              <div className="w-5 h-5 rounded-md border-2 border-ink-300 bg-surface peer-checked:bg-current-600 peer-checked:border-current-600 transition-all duration-200 flex items-center justify-center group-hover:border-current-500">
                 <svg
                   width="12"
                   height="12"
@@ -201,13 +201,13 @@ export function Register() {
                 </svg>
               </div>
             </div>
-            <span className="text-sm text-slate-600 leading-snug">
+            <span className="text-sm text-ink-700 leading-snug">
               I agree to the{' '}
-              <Link to="/compliance" className="text-teal-600 font-medium hover:underline">
+              <Link to="/compliance" className="text-current-700 font-semibold underline-offset-4 hover:underline">
                 Terms of Service
               </Link>{' '}
               and{' '}
-              <Link to="/compliance" className="text-teal-600 font-medium hover:underline">
+              <Link to="/compliance" className="text-current-700 font-semibold underline-offset-4 hover:underline">
                 Privacy Policy
               </Link>
             </span>
@@ -220,9 +220,9 @@ export function Register() {
       </div>
 
       {/* Footer */}
-      <p className="mt-8 text-center text-sm text-slate-500">
+      <p className="mt-8 text-base text-ink-700">
         Already have an account?{' '}
-        <Link to="/login" className="text-teal-600 font-semibold hover:text-teal-700 transition-colors">
+        <Link to="/login" className="text-current-700 font-semibold underline-offset-4 hover:underline transition-colors">
           Sign in
         </Link>
       </p>

@@ -10,7 +10,7 @@ export default {
         body: ['Reddit Sans', 'Segoe UI', 'system-ui', 'sans-serif'],
       },
       colors: {
-        primary: '#0d9488',
+        primary: 'oklch(0.52 0.095 184 / <alpha-value>)',
         success: '#22C55E',
         warning: '#F59E0B',
         danger: '#EF4444',

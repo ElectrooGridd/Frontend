@@ -11,16 +11,18 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary/90 disabled:bg-primary/50',
-  secondary: 'bg-gray-200 text-text-primary hover:bg-gray-300 disabled:bg-gray-100 disabled:text-text-secondary',
-  danger: 'bg-danger text-white hover:bg-danger/90 disabled:bg-danger/50',
-  ghost: 'bg-transparent text-primary hover:bg-primary/10 disabled:text-text-secondary',
+  primary:
+    'bg-current-600 text-white hover:bg-current-700 active:bg-current-800 disabled:bg-ink-200 disabled:text-ink-500',
+  secondary:
+    'bg-surface text-ink-900 border border-ink-300 hover:bg-ink-100 disabled:text-ink-400',
+  danger: 'bg-clay-700 text-white hover:bg-clay-800 disabled:bg-ink-200 disabled:text-ink-500',
+  ghost: 'bg-transparent text-current-700 hover:bg-current-50 disabled:text-ink-400',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'px-3 py-1.5 text-sm rounded-lg',
-  md: 'px-4 py-2 text-base rounded-card',
-  lg: 'px-6 py-3 text-lg rounded-card-lg',
+  sm: 'h-10 px-4 text-sm rounded-lg',
+  md: 'h-12 px-5 text-base rounded-xl',
+  lg: 'h-14 px-6 text-lg rounded-xl',
 }
 
 export function Button({
@@ -37,8 +39,9 @@ export function Button({
     <button
       type="button"
       className={`
-        inline-flex items-center justify-center font-medium transition-colors
-        shadow-soft focus:outline-none focus:ring-2 focus:ring-primary/50
+        inline-flex items-center justify-center font-body font-semibold transition-colors
+        focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current-600
+        disabled:cursor-not-allowed
         ${variants[variant]} ${sizes[size]}
         ${fullWidth ? 'w-full' : ''}
         ${className}
@@ -49,7 +52,7 @@ export function Button({
       {loading ? (
         <>
           <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
-          Loading...
+          One moment
         </>
       ) : (
         children

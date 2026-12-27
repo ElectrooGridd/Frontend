@@ -15,7 +15,7 @@ export function Welcome() {
           </Button>
         </Link>
         <Link to="/login" className="block">
-          <Button variant="secondary" fullWidth size="lg" className="border-2 border-primary text-primary bg-white">
+          <Button variant="secondary" fullWidth size="lg" className="border-2 border-primary text-primary bg-surface">
             Log in
           </Button>
         </Link>

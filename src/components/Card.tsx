@@ -11,12 +11,10 @@ const paddingMap = {
   lg: 'p-6',
 }
 
+/** A quiet surface. Prefer rows with hairlines; reach for this only when one thing needs setting apart. */
 export function Card({ padding = 'md', className = '', children, ...props }: CardProps) {
   return (
-    <div
-      className={`bg-card rounded-card shadow-soft border border-gray-100 ${paddingMap[padding]} ${className}`}
-      {...props}
-    >
+    <div className={`bg-surface rounded-2xl border border-ink-200 ${paddingMap[padding]} ${className}`} {...props}>
       {children}
     </div>
   )

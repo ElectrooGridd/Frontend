@@ -6,6 +6,7 @@ import { useHydrateStores } from '@/store'
 import { trackPageView } from '@/services/analytics'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { MainLayout } from '@/layouts/MainLayout'
+import { Logo } from '@/components/brand/Logo'
 
 // ---------------------------------------------------------------------------
 // Lazy-loaded route components — each becomes its own chunk
@@ -27,14 +28,10 @@ const MyMeters = lazy(() => import('@/features/meters/MyMeters').then((m) => ({ 
 // ---------------------------------------------------------------------------
 function RouteSpinner() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5">
-      <img
-        src="/images/logo.png"
-        alt="ElectroGrid"
-        className="w-14 h-14 object-contain animate-pulse"
-      />
-      <div className="w-[120px] h-[3px] bg-slate-200 rounded-full overflow-hidden">
-        <div className="h-full w-[40%] bg-teal-600 rounded-full animate-[slide_1s_ease-in-out_infinite]" />
+    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-5 bg-canvas" role="status" aria-label="Loading">
+      <Logo size={44} wordmark={false} className="animate-pulse" />
+      <div className="w-[120px] h-[3px] bg-ink-200 rounded-full overflow-hidden">
+        <div className="h-full w-[40%] bg-current-600 rounded-full animate-[slide_1s_ease-in-out_infinite]" />
       </div>
     </div>
   )

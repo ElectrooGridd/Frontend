@@ -35,25 +35,25 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/50"
+        className="absolute inset-0 bg-navy-950/60"
         onClick={closeOnOverlay ? onClose : undefined}
         aria-hidden
       />
       <div
-        className="relative bg-card rounded-card-lg shadow-soft-md w-full max-w-md max-h-[90vh] overflow-auto"
+        className="relative bg-surface rounded-3xl shadow-raised font-body w-full max-w-md max-h-[90vh] overflow-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
       >
         {title && (
-          <div className="flex items-center justify-between p-4 border-b border-gray-100">
-            <h2 id="modal-title" className="text-lg font-semibold text-text-primary">
+          <div className="flex items-center justify-between p-4 border-b border-ink-200">
+            <h2 id="modal-title" className="font-display text-xl font-bold text-ink-950">
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded hover:bg-gray-100 text-text-secondary"
+              className="h-10 w-10 rounded-full hover:bg-ink-100 text-ink-700"
               aria-label="Close"
             >
               ✕
@@ -61,7 +61,7 @@ export function Modal({
           </div>
         )}
         <div className="p-4">{children}</div>
-        <div className="flex justify-end gap-2 p-4 border-t border-gray-100">
+        <div className="flex justify-end gap-2 p-4 border-t border-ink-200">
           {footer !== undefined ? footer : (
             <Button variant="primary" onClick={onClose}>
               Close
